@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Turn an image into an audible WAV and inspect the spectrogram decoded from its samples.">
+  <meta name="theme-color" content="#e8e9e2">
+  <title>Sonic Canvas · Image to sound</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./src/dsp.js"></script>
+  <script defer src="./src/presets.js"></script>
+  <script defer src="./src/app.js"></script>
+</head>
+<body>
+  <main class="lab">
+    <header class="masthead">
+      <div class="identity">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <div>
+          <h1>Sonic Canvas</h1>
+          <p>Turn image brightness into sound.</p>
+        </div>
+      </div>
+      <button class="explain" id="open-help" type="button">
+        <span aria-hidden="true">?</span> How it works
+      </button>
+    </header>
+
+    <section class="instrument" aria-label="Image to sound synthesizer">
+      <div class="monitors">
+        <section class="monitor" aria-labelledby="source-label">
+          <div class="monitor-heading">
+            <h2 id="source-label"><span class="lamp source-lamp"></span> Source image</h2>
+            <span class="readout" id="source-info">Loading image</span>
+          </div>
+          <div class="scope source-scope" id="drop-zone">
+            <div class="axis left-axis" aria-hidden="true"></div>
+            <canvas id="source" role="img" aria-label="Source image preview"></canvas>
+            <div class="axis bottom-axis source-axis"><span id="source-name"></span></div>
+          </div>
+        </section>
+
+        <section class="monitor" aria-labelledby="spectrum-label">
+          <div class="monitor-heading">
+            <h2 id="spectrum-label"><span class="lamp spectrum-lamp"></span> WAV spectrogram</h2>
+            <span class="readout" id="band-info"></span>
+          </div>
+          <div class="scope">
+            <div class="axis left-axis frequency-axis" aria-hidden="true">
+              <span id="freq-top"></span><span id="freq-mid"></span><span id="freq-bottom"></span>
+            </div>
+            <div class="spectrum-screen">
+              <canvas id="spectrum" role="img" aria-label="Spectrogram reconstructed from the generated WAV"></canvas>
+              <div id="playhead" class="playhead" hidden></div>
+            </div>
+            <div class="axis bottom-axis time-axis" aria-hidden="true">
+              <span>0 s</span><span id="time-mid"></span><span id="time-end"></span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="settings">
+        <section class="image-bank" aria-labelledby="image-label">
+          <div class="module-heading">
+            <h2 id="image-label">Image bank</h2>
+            <button class="upload" id="upload-button" type="button">
+              <span class="upload-icon" aria-hidden="true"></span> Upload image
+            </button>
+            <input id="upload" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" hidden>
+          </div>
+          <div class="presets" id="presets"></div>
+        </section>
+
+        <section class="calibration" aria-labelledby="controls-label">
+          <div class="module-heading">
+            <h2 id="controls-label">Signal settings</h2>
+          </div>
+          <div class="sliders">
+            <div class="slider">
+              <label for="low">Low frequency</label>
+              <output class="readout" id="low-value" for="low"></output>
+              <input id="low" type="range" min="100" max="1500" step="10" value="220">
+            </div>
+            <div class="slider">
+              <label for="high">High frequency</label>
+              <output class="readout" id="high-value" for="high"></output>
+              <input id="high" type="range" min="3200" max="8000" step="10" value="4800">
+            </div>
+            <div class="slider">
+              <label for="duration">Duration</label>
+              <output class="readout" id="duration-value" for="duration"></output>
+              <input id="duration" type="range" min="1.5" max="12" step="0.1" value="6.4">
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="transport" aria-label="Audio transport">
+        <button class="play" id="play" type="button" disabled>
+          <span class="play-icon" aria-hidden="true"></span><span id="play-label">Play</span>
+        </button>
+        <div class="waveform">
+          <canvas id="wave" width="800" height="44" aria-hidden="true"></canvas>
+          <div id="wave-progress" class="wave-progress" aria-hidden="true"></div>
+          <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Playback position" disabled>
+        </div>
+        <span id="clock" class="readout clock">0.0 / 0.0 s</span>
+        <a class="download" id="download" aria-disabled="true" tabindex="-1">
+          <span class="download-icon" aria-hidden="true"></span> Download WAV
+        </a>
+        <audio id="audio" preload="auto" hidden></audio>
+      </section>
+    </section>
+
+    <footer class="bench-notes">
+      <p id="status" role="status">Encoding the first preset…</p>
+      <p id="accuracy" class="readout"></p>
+    </footer>
+  </main>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="dialog-head">
+      <h2 id="help-title">How Sonic Canvas works</h2>
+      <form method="dialog"><button class="explain close" type="submit" aria-label="Close help">×</button></form>
+    </div>
+    <ol>
+      <li>Columns become time. Rows become frequencies, with high tones at the top.</li>
+      <li>The brighter a pixel, the louder its tone. The browser saves the mix as a mono WAV.</li>
+      <li>Sonic Canvas reads the WAV samples and measures the strength of each tone to draw the spectrogram.</li>
+    </ol>
+    <p>Mean brightness error compares the resampled input with the measured tone strengths on a 0–100% scale. The audio carries 48 bands of grayscale brightness in 100 ms slices. Color and fine detail are lost.</p>
+    <p>Image processing stays in this tab. Start playback at a comfortable volume.</p>
+  </dialog>
+</body>
+</html>
